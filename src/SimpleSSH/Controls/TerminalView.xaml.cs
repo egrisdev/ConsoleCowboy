@@ -22,6 +22,21 @@ public partial class TerminalView : UserControl, ISessionView
     private const string AnsiError = "\x1b[91m";
     private const string AnsiMuted = "\x1b[90m";
 
+    /// <summary>
+    /// Undoes terminal modes a remote program may have left on when the connection dropped (tmux, vim, htop...):
+    /// alternate screen, scroll region, origin mode, hidden cursor, mouse and focus reporting, bracketed paste,
+    /// application cursor/keypad keys. Without it, the next session's shell gets stray <c>ESC[O</c>/<c>ESC[I</c>
+    /// on focus changes and our status lines land on top of the old screen. Ends with the cursor on a fresh line
+    /// and everything below it cleared.
+    /// </summary>
+    private const string TerminalModeReset =
+        "\x1b[?1049l\x1b[?47l\x1b[?1047l" +                   // back to the normal screen
+        "\x1b[r\x1b[?6l\x1b[?7h\x1b[?25h\x1b[0m" +           // scroll region, origin, autowrap, cursor, colours
+        "\x1b[?9l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1005l\x1b[?1006l\x1b[?1015l" + // mouse reporting
+        "\x1b[?1004l\x1b[?2004l\x1b[?1l\x1b>" +              // focus reporting, bracketed paste, app keys
+        "\x1b(B\x1b)B\x0f" +                                  // ASCII charsets
+        "\r\n\x1b[J";
+
     private readonly StringBuilder _outBuffer = new();
     private readonly object _outGate = new();
     private readonly StringBuilder _pendingBeforeReady = new();
@@ -365,7 +380,8 @@ public partial class TerminalView : UserControl, ISessionView
         if (State == SessionState.Connected)
         {
             DisposeSession();
-            WriteLine(AnsiMuted, "\r\n[session closed – reconnecting]");
+            AppendPending(TerminalModeReset);
+            WriteLine(AnsiMuted, "[session closed – reconnecting]");
             SetState(SessionState.Disconnected);
         }
         _ = ConnectAsync();
@@ -468,7 +484,7 @@ public partial class TerminalView : UserControl, ISessionView
             CloseRequested?.Invoke(this, EventArgs.Empty);
             return;
         }
-        WriteLine(AnsiMuted, "");
+        AppendPending(TerminalModeReset);
         WriteLine(State == SessionState.Connected ? AnsiMuted : AnsiError, $"[{reason}]");
         DisposeSession();
         SetState(SessionState.Disconnected);
