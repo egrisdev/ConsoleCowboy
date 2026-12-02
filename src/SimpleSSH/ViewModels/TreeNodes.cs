@@ -70,6 +70,8 @@ public sealed class ConnectionNode : TreeNode
 
     public string Name => Connection.DisplayName;
 
+    public bool IsSsh => Connection.IsSsh;
+
     public bool IsRdp => Connection.IsRdp;
 
     public bool IsConsole => Connection.IsConsole;

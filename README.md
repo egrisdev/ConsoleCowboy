@@ -16,6 +16,7 @@ A Windows SSH, Remote Desktop, server console (iLO, iDRAC) and web app (vSphere,
 - **Switch to key login** and back: right-click a Linux server and choose *Switch to key login…*. SimpleSSH makes a key for it, adds it using your password, logs in with the key alone to prove it works, and can then turn off SSH password logins on the server. *Switch to password login…* reverses it, proving the password before letting go of the key. See [Key login](#key-login).
 - **Multi-factor login**: if the server asks for more than the password, for example `Verification code:` or a Duo/RSA passcode, a small prompt shows the server's question. Codes are never saved. Logins that need a key *and* a code work too.
 - **Files**: right-click a connection and choose *Open files* to get a file browser tab (SFTP). Drag files or folders in to upload; *Download* (downloaded files are marked as coming from another computer, as a browser download is, so Windows warns before running them and Office opens them in Protected View), *New folder*, *Rename* (F2), *Delete* (Del); double-click a folder to open it; to go back up, double-click *..* at the top of the list, press Backspace or Alt+Up, or use the mouse's back button. Opened from a terminal tab (right-click the tab → *Open files in …*), it starts in the folder the shell is in. SimpleSSH reads it from the prompt (the window title Ubuntu, Debian, Fedora and RHEL set by default, or OSC 7); when the prompt doesn't report it, it asks a Linux server over the same connection, without typing anything into your terminal. Devices without SFTP (many switches) get a simple SCP panel instead: type a path, then *Send file…* or *Fetch file…*.
+- **Files panel**: hover over or select an SSH connection and click the folder icon at the right of its row to open its files beside its terminal, in the shell's folder (with no terminal open, they open in a tab). Each terminal tab has its own panel; drag the divider to resize it, *Open as tab* moves it into a tab of its own, and clicking the icon again closes it. When narrow, the file list shows just Name and Size.
 - **Run command**: right-click a connection, or a tag to target every connection in it, and choose *Run command…*. Type e.g. `show version` and every device runs it on its own connection, up to 8 at a time. Each device's output appears in its own card, and *Copy all output* puts everything on the clipboard. Nothing is typed into your open terminals.
 - **Tunnels (port forwarding)** and a **proxy**, under *Advanced* in the connection dialog (see [Tunnels and proxy](#tunnels-and-proxy)).
 - **Remote Desktop (RDP)**: pick *Remote Desktop* as the connection type and it opens in a tab next to your SSH sessions, signed in with the saved (encrypted) password. See [Remote Desktop](#remote-desktop).
@@ -30,7 +31,7 @@ Download `SimpleSSH-<version>-x64.msi` from the [latest release](https://github.
 
 Uninstall from *Settings → Apps* (or `msiexec /x SimpleSSH-<version>-x64.msi`). Uninstalling removes the program but **keeps your connections** in `%APPDATA%\SimpleSSH`. Delete that folder by hand if you want them gone.
 
-Silent install for deployment: `msiexec /i SimpleSSH-1.5.1-x64.msi /qn`
+Silent install for deployment: `msiexec /i SimpleSSH-1.6.0-x64.msi /qn`
 
 ## Data files
 
@@ -201,7 +202,7 @@ Command line: `SimpleSSH.exe --connect "core-sw-01"` opens a saved connection (b
 Requirements: the .NET 10 SDK. Node.js is needed only to run the integration tests. WiX is pulled in automatically from NuGet as an MSBuild SDK.
 
 ```powershell
-./build.ps1                    # tests + self-contained publish + MSI  -> artifacts\installer\SimpleSSH-1.5.1-x64.msi
+./build.ps1                    # tests + self-contained publish + MSI  -> artifacts\installer\SimpleSSH-1.6.0-x64.msi
 ./build.ps1 -Version 1.6.0     # bump the version (needed for an MSI upgrade to replace the old one)
 ./build.ps1 -SkipTests
 dotnet run --project src/SimpleSSH   # run from source

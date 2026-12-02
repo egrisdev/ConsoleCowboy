@@ -9,6 +9,8 @@ public sealed class AppSettings
     public double WindowHeight { get; set; } = 800;
     public bool WindowMaximized { get; set; }
     public double SidebarWidth { get; set; } = 280;
+    /// <summary>Share of the tab area the files panel beside a terminal takes (0.15–0.7).</summary>
+    public double FilesPanelShare { get; set; } = 0.3;
     public int TerminalFontSize { get; set; } = 14;
     public string TerminalFontFamily { get; set; } = "'Cascadia Mono', 'Cascadia Code', Consolas, 'Courier New', monospace";
     public List<string> CollapsedTags { get; set; } = new();

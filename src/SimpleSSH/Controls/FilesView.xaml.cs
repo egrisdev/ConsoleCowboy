@@ -86,6 +86,37 @@ public partial class FilesView : UserControl, ISessionView
         else List.Focus();
     }
 
+    // ------------------------------------------------------------------ narrow layout
+
+    /// <summary>Below this width (e.g. as a panel beside a terminal) only Name and Size show, and the buttons go under the path.</summary>
+    private const double NarrowWidth = 640;
+    private bool _narrow;
+
+    private void View_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        bool narrow = e.NewSize.Width < NarrowWidth;
+        if (narrow != _narrow)
+        {
+            _narrow = narrow;
+            if (narrow)
+            {
+                Columns.Columns.Remove(ModifiedColumn);
+                Columns.Columns.Remove(PermissionsColumn);
+            }
+            else
+            {
+                Columns.Columns.Add(ModifiedColumn);
+                Columns.Columns.Add(PermissionsColumn);
+                NameColumn.Width = 320;
+            }
+            DockPanel.SetDock(Actions, narrow ? Dock.Bottom : Dock.Right);
+            Actions.Margin = narrow ? new Thickness(0, 6, 0, 0) : new Thickness(8, 0, 0, 0);
+            Progress.Width = narrow ? 80 : 160;
+        }
+        // Name takes what Size and the scroll bar leave.
+        if (narrow) NameColumn.Width = Math.Max(120, e.NewSize.Width - SizeColumn.ActualWidth - SystemParameters.VerticalScrollBarWidth - 14);
+    }
+
     // ------------------------------------------------------------------ connection
 
     private async Task ConnectAsync()

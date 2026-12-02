@@ -120,6 +120,7 @@ public partial class MainWindow : Window
 
     private void Tree_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
+        if (FindAncestor<ButtonBase>(e.OriginalSource as DependencyObject) is not null) return; // a row's files button
         var item = FindAncestor<TreeViewItem>(e.OriginalSource as DependencyObject);
         if (item?.DataContext is ConnectionNode node)
         {
@@ -262,7 +263,7 @@ public partial class MainWindow : Window
         _dragStart = e.GetPosition(Tree);
         _dragCandidate = FindAncestor<TreeViewItem>(e.OriginalSource as DependencyObject)?.DataContext as ConnectionNode;
         // Not from the expander arrow or the scroll bar.
-        if (FindAncestor<System.Windows.Controls.Primitives.ToggleButton>(e.OriginalSource as DependencyObject) is not null ||
+        if (FindAncestor<ButtonBase>(e.OriginalSource as DependencyObject) is not null ||
             FindAncestor<System.Windows.Controls.Primitives.ScrollBar>(e.OriginalSource as DependencyObject) is not null)
             _dragCandidate = null;
     }
@@ -811,6 +812,7 @@ public partial class MainWindow : Window
             Item("C_lear screen", () => terminal.ClearScreen());
             var here = terminal.CurrentDirectory;
             Item(here is null ? "Open _files here" : $"Open _files in {here.Replace("_", "__")}", () => _ = OpenFilesHere(terminal));
+            Item(_filesPanels.ContainsKey(terminal) ? "Close files _panel" : "Files _panel", () => _ = ToggleFilesPanel(terminal));
         }
         else
         {
@@ -965,6 +967,7 @@ public partial class MainWindow : Window
     private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!ReferenceEquals(e.OriginalSource, Tabs) || _movingTab) return;
+        UpdateFilesPanel();
         var current = CurrentView;
         foreach (var view in SessionViews())
             ((UIElement)view).Visibility = ReferenceEquals(view, current) ? Visibility.Visible : Visibility.Collapsed;
@@ -986,6 +989,7 @@ public partial class MainWindow : Window
         int index = Tabs.Items.IndexOf(tab);
         bool wasSelected = ReferenceEquals(Tabs.SelectedItem, tab);
 
+        if (view is TerminalView terminal) CloseFilesPanel(terminal, focusTerminal: false);
         Tabs.Items.Remove(tab);
         TerminalHost.Children.Remove((UIElement)view);
         view.Dispose();
@@ -1005,6 +1009,7 @@ public partial class MainWindow : Window
     {
         EmptyState.Visibility = Tabs.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (Tabs.Items.Count == 0) Title = "SimpleSSH";
+        UpdateFilesPanel();
         UpdateStatus();
     }
 
@@ -1048,6 +1053,123 @@ public partial class MainWindow : Window
     private void PrevTab_Click(object sender, RoutedEventArgs e) => CycleTab(-1);
     private void CloseTab_Click(object sender, RoutedEventArgs e) { if (CurrentTab is { } t) CloseTab(t); }
     private void CloseOtherTabs_Click(object sender, RoutedEventArgs e) { if (CurrentTab is { } t) CloseOtherTabs(t); }
+
+    // =====================================================================================
+    // Files panel: a file browser docked right of a terminal tab. Each terminal tab has its own;
+    // switching tabs shows that tab's panel, or hides the panel when it has none.
+    // =====================================================================================
+
+    private readonly Dictionary<TerminalView, FilesView> _filesPanels = new();
+
+    /// <summary>
+    /// A connection row's files button: beside that connection's terminal (the current tab if it's one of them,
+    /// else its last one), opened in the shell's folder. With no terminal open, the files open in a tab of their own.
+    /// </summary>
+    private void RowFiles_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if ((sender as FrameworkElement)?.DataContext is not ConnectionNode { Connection.IsSsh: true } node) return;
+        node.IsSelected = true;
+        var c = node.Connection;
+        var terminal = CurrentTerminal is { } t && t.Connection.Id == c.Id
+            ? t
+            : SessionViews().OfType<TerminalView>().LastOrDefault(v => v.Connection.Id == c.Id);
+        if (terminal is null) OpenFiles(c);
+        else _ = ToggleFilesPanel(terminal);
+    }
+
+    /// <summary>
+    /// Shows <paramref name="terminal"/>'s tab with its files panel open. If that tab was already showing with its panel,
+    /// closes the panel instead.
+    /// </summary>
+    private async Task ToggleFilesPanel(TerminalView terminal)
+    {
+        bool wasCurrent = ReferenceEquals(CurrentTerminal, terminal);
+        if (TabOf(terminal) is not { } tab) return;
+        Tabs.SelectedItem = tab;
+        if (_filesPanels.ContainsKey(terminal))
+        {
+            if (wasCurrent) CloseFilesPanel(terminal);
+            return;
+        }
+
+        var here = terminal.CurrentDirectory;
+        if (here is null)
+        {
+            SetStatus("Finding the terminal's folder…");
+            here = await terminal.GetCurrentDirectoryAsync();
+            SetStatus("");
+        }
+        // Clicked again while asking, or the tab closed meanwhile.
+        if (_filesPanels.ContainsKey(terminal) || TabOf(terminal) is null) return;
+
+        var files = new FilesView(terminal.Connection, here);
+        _filesPanels[terminal] = files;
+        FilesPanelHost.Children.Add(files);
+        UpdateFilesPanel();
+    }
+
+    private void CloseFilesPanel(TerminalView terminal, bool focusTerminal = true)
+    {
+        if (!_filesPanels.Remove(terminal, out var files)) return;
+        FilesPanelHost.Children.Remove(files);
+        files.Dispose();
+        UpdateFilesPanel();
+        if (focusTerminal && ReferenceEquals(CurrentTerminal, terminal))
+            Dispatcher.BeginInvoke(terminal.FocusContent, System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    private TabItem? TabOf(ISessionView view) => Tabs.Items.OfType<TabItem>().FirstOrDefault(t => ReferenceEquals(t.Tag, view));
+
+    /// <summary>Shows the current tab's files panel, or hides the panel when the current tab has none.</summary>
+    private void UpdateFilesPanel()
+    {
+        FilesView? shown = CurrentTerminal is { } t && _filesPanels.TryGetValue(t, out var f) ? f : null;
+        foreach (var files in _filesPanels.Values)
+            files.Visibility = ReferenceEquals(files, shown) ? Visibility.Visible : Visibility.Collapsed;
+        if (shown is not null) FilesPanelTitle.Text = $"Files · {shown.Connection.DisplayName}";
+
+        bool open = shown is not null, wasOpen = FilesPanel.Visibility == Visibility.Visible;
+        if (open == wasOpen) return;
+        if (open)
+        {
+            // Star sizing keeps the panel's share of the tab area as the window resizes.
+            var share = Math.Clamp(AppServices.Settings.FilesPanelShare, 0.15, 0.7);
+            FilesPanelColumn.Width = new GridLength(share / (1 - share), GridUnitType.Star);
+            FilesPanelColumn.MinWidth = 220;
+        }
+        else
+        {
+            RememberFilesPanelShare();
+            FilesPanelColumn.MinWidth = 0;
+            FilesPanelColumn.Width = new GridLength(0);
+        }
+        FilesPanel.Visibility = FilesPanelSplitter.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Keeps the width the panel was dragged to (as a share of the tab area) for next time.</summary>
+    private void RememberFilesPanelShare()
+    {
+        if (FilesPanel.Visibility != Visibility.Visible) return;
+        double panel = FilesPanelColumn.ActualWidth, total = panel + TerminalHost.ActualWidth;
+        if (panel > 0 && total > 0) AppServices.Settings.FilesPanelShare = Math.Clamp(panel / total, 0.15, 0.7);
+    }
+
+    private void FilesPanelSplitter_DragCompleted(object sender, DragCompletedEventArgs e) => RememberFilesPanelShare();
+
+    private void CloseFilesPanel_Click(object sender, RoutedEventArgs e)
+    {
+        if (CurrentTerminal is { } t) CloseFilesPanel(t);
+    }
+
+    /// <summary>Moves the current panel's file browser, still connected and in the same folder, into a tab of its own.</summary>
+    private void FilesPanelToTab_Click(object sender, RoutedEventArgs e)
+    {
+        if (CurrentTerminal is not { } t || !_filesPanels.Remove(t, out var files)) return;
+        FilesPanelHost.Children.Remove(files);
+        UpdateFilesPanel();
+        OpenTab(files);
+    }
 
     // =====================================================================================
     // Keyboard (only chords that shells don't use, so the terminal keeps Ctrl+N, Ctrl+W, ...)
@@ -1226,6 +1348,8 @@ public partial class MainWindow : Window
         }
 
         SaveWindowPlacement();
+        foreach (var files in _filesPanels.Values) files.Dispose();
+        _filesPanels.Clear();
         foreach (var view in SessionViews().ToList()) view.Dispose();
     }
 
@@ -1266,6 +1390,7 @@ public partial class MainWindow : Window
         }
         s.WindowMaximized = WindowState == WindowState.Maximized;
         s.SidebarWidth = SidebarColumn.ActualWidth;
+        RememberFilesPanelShare();
         s.CollapsedTags = _collapsedTags.ToList();
         AppServices.SaveSettings();
     }
