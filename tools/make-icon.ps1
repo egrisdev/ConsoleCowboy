@@ -1,6 +1,6 @@
-# Generates src/SimpleSSH/Assets/SimpleSSH.ico (PNG-compressed, multi-resolution).
+# Generates src/ConsoleCowboy/Assets/ConsoleCowboy.ico (PNG-compressed, multi-resolution).
 # Usage: pwsh tools/make-icon.ps1
-param([string]$Out = (Join-Path $PSScriptRoot '..\src\SimpleSSH\Assets\SimpleSSH.ico'))
+param([string]$Out = (Join-Path $PSScriptRoot '..\src\ConsoleCowboy\Assets\ConsoleCowboy.ico'))
 
 Add-Type -AssemblyName System.Drawing
 $sizes = 16, 20, 24, 32, 40, 48, 64, 128, 256

@@ -1,28 +1,35 @@
-// Minimal SSH server for exercising SimpleSSH locally.
+// Minimal SSH server for exercising Console Cowboy locally.
 //   node server.js [port] [sftpRoot]     (default port 2222)
 //
 // Users:
 //   test / test   password or keyboard-interactive (one "Password: " prompt).
 //   mfa  / test   password first; the server answers with *partial success* and
 //                 then requires keyboard-interactive: "Verification code: " (echo) -> 123456.
+//   stuck / test  like test, but only the first channel of a connection is ever answered (a stalled server).
 //   otp           keyboard-interactive only, one round with two prompts:
 //                 "Password: " (no echo) -> test, "Verification code: " (echo) -> 123456.
 //   linux / test  a pretend Linux box for "Switch to key login": public keys from its own authorized_keys,
-//                 password (until locked down). It understands SimpleSSH's install / lock-down / undo
-//                 scripts (sudo password = test). User "test" can run `reset-linux-box [break-keys]`;
-//                 break-keys makes the next lock-down also break key logins (to test the automatic undo).
+//                 password (until locked down). It understands Console Cowboy's install / lock-down / undo
+//                 scripts (sudo password = test). User "test" can run `reset-linux-box [options]`:
+//                 break-keys     the next lock-down also breaks key logins (to test the automatic undo)
+//                 drop-on-lock   the connection is lost right after the lock-down took effect
+//                 override-lock  another setting wins: passwords stay on after the lock-down
+//                 fail-undo      undoing fails (ssh can't be restarted)
+//                 sudo-password  sudo takes "sudo-test" instead of the login password
 //                 Also handles the "back to password login" scripts (remove key, turn passwords back on).
 //
 // Session features:
-//   shell   fake interactive shell: help, size, color, echo <text>, whoami, flood, exit.
+//   shell   fake interactive shell: help, size, color, echo <text>, whoami, exit.
+//           flood [lines]       numbered lines (2000); flood-exit and flood-drop [lines] then end the shell or cut the connection
+//           sink <ms>           reads nothing for that long, then everything up to Ctrl+D, and prints "sunk <bytes> <sha256>"
 //   exec    echo <text>, whoami, hostname, fail (stderr "boom", exit 3),
 //           scp -t / scp -f (classic SCP sink/source, files and -r directories),
 //           anything else -> "<cmd>: command not found" on stderr, exit 127.
 //   sftp    SFTP v3 subsystem serving a sandbox directory ("/" = sandbox root):
-//           argv[3], else $SIMPLESSH_SFTP_ROOT, else tools/testserver/sftp-root
+//           argv[3], else $CONSOLECOWBOY_SFTP_ROOT, else tools/testserver/sftp-root
 //           (created and seeded with readme.txt + configs/switch1.cfg when empty).
 //           SCP uses the same sandbox.
-//           Set SIMPLESSH_NO_SFTP=1 to refuse SFTP (imitates an SCP-only switch).
+//           Set CONSOLECOWBOY_NO_SFTP=1 to refuse SFTP (imitates an SCP-only switch).
 //
 // Port forwarding:
 //   direct-tcpip (local forwards) are connected to the requested host:port.
@@ -32,7 +39,7 @@
 // Startup output (stdout), in this order:
 //   echo service on <port>
 //   sftp root <path>
-//   SimpleSSH test server listening on 127.0.0.1:<port> (user: test / pass: test)
+//   Console Cowboy test server listening on 127.0.0.1:<port> (user: test / pass: test)
 // The C# test fixture waits for the word "listening", so print everything else first.
 'use strict';
 
@@ -71,7 +78,7 @@ function safeEqual(a, b) {
 // ---------------------------------------------------------------------------
 
 const sftpRoot = path.resolve(
-  process.argv[3] || process.env.SIMPLESSH_SFTP_ROOT || path.join(__dirname, 'sftp-root')
+  process.argv[3] || process.env.CONSOLECOWBOY_SFTP_ROOT || path.join(__dirname, 'sftp-root')
 );
 
 /** Creates the sandbox root and seeds it with a couple of files when it is empty. */
@@ -391,14 +398,18 @@ function runExec(stream, command, username) {
     linuxBox.passwordsOff = false;
     linuxBox.breakKeysOnLock = command.includes('break-keys');
     linuxBox.passwordsOff = command.includes('passwords-off'); // already locked down by someone else
+    linuxBox.dropOnLock = command.includes('drop-on-lock');
+    linuxBox.overrideLock = command.includes('override-lock');
+    linuxBox.failUndo = command.includes('fail-undo');
+    linuxBox.sudoPassword = command.includes('sudo-password') ? 'sudo-test' : PASS;
     stream.write('reset\n');
     return finish(stream, 0);
   }
-  // "Add a key by hand": the one-line command SimpleSSH shows, pasted into another session (any user here).
+  // "Add a key by hand": the one-line command Console Cowboy shows, pasted into another session (any user here).
   const manual = /^k='([^']+)'; f="\$HOME\/\.ssh\/authorized_keys";/.exec(command);
   if (manual) {
     linuxBox.authorizedKeys.add(manual[1]);
-    stream.write('Key added. Now test it in SimpleSSH.\n');
+    stream.write('Key added. Now test it in Console Cowboy.\n');
     return finish(stream, 0);
   }
   const argv = shellSplit(command);
@@ -626,7 +637,7 @@ async function scpSource(stream, reader, remotePath, local, opts) {
 // Pretend Linux box (user "linux")
 // ---------------------------------------------------------------------------
 
-const linuxBox = { authorizedKeys: new Set(), passwordsOff: false, breakKeysOnLock: false };
+const linuxBox = { authorizedKeys: new Set(), passwordsOff: false, breakKeysOnLock: false, sudoPassword: PASS };
 
 function linuxMethods() {
   return linuxBox.passwordsOff ? ['publickey'] : ['publickey', 'password', 'keyboard-interactive'];
@@ -646,7 +657,7 @@ function authLinux(ctx) {
   if (!linuxBox.passwordsOff) {
     if (ctx.method === 'password') return safeEqual(ctx.password, PASS) ? ctx.accept() : ctx.reject(linuxMethods());
     if (ctx.method === 'keyboard-interactive') {
-      return ctx.prompt([{ prompt: 'Password: ', echo: false }], 'SimpleSSH test', '', (answers) => {
+      return ctx.prompt([{ prompt: 'Password: ', echo: false }], 'Console Cowboy test', '', (answers) => {
         safeEqual(answers[0], PASS) ? ctx.accept() : ctx.reject(linuxMethods());
       });
     }
@@ -654,7 +665,7 @@ function authLinux(ctx) {
   ctx.reject(linuxMethods());
 }
 
-/** Runs one of SimpleSSH's base64-wrapped sh scripts (see KeyLoginSetup.ShellCommand) against the pretend box. */
+/** Runs one of Console Cowboy's base64-wrapped sh scripts (see KeyLoginSetup.ShellCommand) against the pretend box. */
 function runLinuxScript(stream, command) {
   const outer = /echo ([A-Za-z0-9+\/=]+) \| base64 -d/.exec(command);
   if (!outer) { stream.stderr.write('sh: unexpected command\n'); return finish(stream, 2); }
@@ -692,12 +703,14 @@ function runLinuxScript(stream, command) {
     done = true;
     const password = input.split('\n')[0];
     if (!password) { stream.stderr.write('sudo: no password was provided\n'); return finish(stream, 1); }
-    if (password !== PASS) { stream.stderr.write('Sorry, try again.\nsudo: 1 incorrect password attempt\n'); return finish(stream, 1); }
+    if (password !== linuxBox.sudoPassword) { stream.stderr.write('Sorry, try again.\nsudo: 1 incorrect password attempt\n'); return finish(stream, 1); }
     if (inner.includes('SIMPLESSH-LOCKED')) {
-      linuxBox.passwordsOff = true;
+      linuxBox.passwordsOff = !linuxBox.overrideLock;
       if (linuxBox.breakKeysOnLock) linuxBox.authorizedKeys.clear();
+      if (linuxBox.dropOnLock) return stream._client._sock.destroy(); // no public API
       stream.write('SIMPLESSH-LOCKED\n');
     } else if (inner.includes('SIMPLESSH-UNLOCKED')) {
+      if (linuxBox.failUndo) { stream.stderr.write('Failed to restart ssh.service: Unit not found.\n'); return finish(stream, 5); }
       linuxBox.passwordsOff = false;
       stream.write('SIMPLESSH-UNLOCKED\n');
     }
@@ -709,10 +722,10 @@ function runLinuxScript(stream, command) {
 
 function authTest(ctx) {
   if (ctx.method === 'password') {
-    return safeEqual(ctx.username, USER) && safeEqual(ctx.password, PASS) ? ctx.accept() : ctx.reject();
+    return (safeEqual(ctx.username, USER) || ctx.username === 'stuck') && safeEqual(ctx.password, PASS) ? ctx.accept() : ctx.reject();
   }
   if (ctx.method === 'keyboard-interactive') {
-    return ctx.prompt([{ prompt: 'Password: ', echo: false }], 'SimpleSSH test', '', (answers) => {
+    return ctx.prompt([{ prompt: 'Password: ', echo: false }], 'Console Cowboy test', '', (answers) => {
       safeEqual(ctx.username, USER) && safeEqual(answers[0], PASS) ? ctx.accept() : ctx.reject();
     });
   }
@@ -733,7 +746,7 @@ function authMfa(ctx, state) {
     return ctx.reject(['password']);
   }
   if (ctx.method === 'keyboard-interactive') {
-    return ctx.prompt([{ prompt: 'Verification code: ', echo: true }], 'SimpleSSH test', '', (answers) => {
+    return ctx.prompt([{ prompt: 'Verification code: ', echo: true }], 'Console Cowboy test', '', (answers) => {
       safeEqual(answers[0], OTP_CODE) ? ctx.accept() : ctx.reject(['keyboard-interactive']);
     });
   }
@@ -746,7 +759,7 @@ function authOtp(ctx) {
   ctx.prompt([
     { prompt: 'Password: ', echo: false },
     { prompt: 'Verification code: ', echo: true },
-  ], 'SimpleSSH test', '', (answers) => {
+  ], 'Console Cowboy test', '', (answers) => {
     safeEqual(answers[0], PASS) && safeEqual(answers[1], OTP_CODE) ? ctx.accept() : ctx.reject(['keyboard-interactive']);
   });
 }
@@ -830,7 +843,9 @@ const server = new Server({ hostKeys: [fs.readFileSync(keyPath)] }, (client) => 
       }
     });
 
+    let sessions = 0;
     client.on('session', (accept) => {
+      if (username === 'stuck' && ++sessions > 1) return;
       const session = accept();
       const term = { cols: 80, rows: 24, type: 'unknown' };
 
@@ -846,24 +861,33 @@ const server = new Server({ hostKeys: [fs.readFileSync(keyPath)] }, (client) => 
         runExec(acceptExec(), info.command, username);
       });
       session.on('sftp', (acceptSftp, rejectSftp) => {
-        // SIMPLESSH_NO_SFTP=1 imitates a network device that only speaks SCP.
-        if (process.env.SIMPLESSH_NO_SFTP === '1') return rejectSftp();
+        // CONSOLECOWBOY_NO_SFTP=1 imitates a network device that only speaks SCP.
+        if (process.env.CONSOLECOWBOY_NO_SFTP === '1') return rejectSftp();
         serveSftp(acceptSftp());
       });
       session.on('shell', (acceptShell) => {
         const stream = acceptShell();
         let line = '';
+        let sink = null; // { bytes, hash } while the "sink" command swallows input
         const prompt = () => stream.write(`\x1b[32m${username}@testserver\x1b[0m:\x1b[34m~\x1b[0m$ `);
-        stream.write(`Welcome to the SimpleSSH test server.\r\nTerminal: ${term.type} ${term.cols}x${term.rows}\r\nType 'help' for commands.\r\n`);
+        stream.write(`Welcome to the Console Cowboy test server.\r\nTerminal: ${term.type} ${term.cols}x${term.rows}\r\nType 'help' for commands.\r\n`);
         prompt();
         stream.on('data', (data) => {
+          if (sink) {
+            const end = data.indexOf(4);
+            const part = end < 0 ? data : data.subarray(0, end);
+            sink.bytes += part.length;
+            sink.hash.update(part);
+            if (end >= 0) { stream.write(`sunk ${sink.bytes} ${sink.hash.digest('hex')}\r\n`); sink = null; prompt(); }
+            return;
+          }
           for (const ch of data.toString('utf8')) {
             if (ch === '\r' || ch === '\n') {
               stream.write('\r\n');
               const cmd = line.trim();
               line = '';
               if (!run(cmd)) return;
-              prompt();
+              if (!sink) prompt();
             } else if (ch === '\x7f' || ch === '\b') {
               if (line.length > 0) { line = line.slice(0, -1); stream.write('\b \b'); }
             } else if (ch === '\x03') {
@@ -888,8 +912,22 @@ const server = new Server({ hostKeys: [fs.readFileSync(keyPath)] }, (client) => 
               for (let i = 0; i < 8; i++) stream.write(`\x1b[3${i}m color${i} \x1b[0m`);
               stream.write('\r\nUnicode: \u2713 \u00e9\u00e8 \u65e5\u672c\u8a9e \u{1F600}\r\n');
               break;
-            case 'flood':
-              for (let i = 1; i <= 2000; i++) stream.write(`line ${i} ${'x'.repeat(60)}\r\n`);
+            case 'flood': case 'flood-exit': case 'flood-drop': {
+              const lines = parseInt(rest[0] || '2000', 10);
+              for (let i = 1; i <= lines;) {
+                let text = '';
+                for (const stop = i + 1000; i <= lines && i < stop; i++) text += `line ${i} ${'x'.repeat(60)}\r\n`;
+                stream.write(text);
+              }
+              if (name === 'flood-exit') { stream.write('logout\r\n'); stream.exit(0); stream.end(); return false; }
+              if (name === 'flood-drop') { stream.write('dropped\r\n', () => client._sock.end()); return false; } // no public API
+              break;
+            }
+            case 'sink':
+              sink = { bytes: 0, hash: crypto.createHash('sha256') };
+              stream.write('sinking\r\n');
+              stream.pause();
+              setTimeout(() => stream.resume(), parseInt(rest[0] || '0', 10));
               break;
             case 'exit': stream.write('logout\r\n'); stream.exit(0); stream.end(); return false;
             default: stream.write(`${name}: command not found\r\n`);
@@ -913,6 +951,6 @@ echoServer.listen(0, '127.0.0.1', () => {
   console.log(`echo service on ${echoServer.address().port}`);
   console.log(`sftp root ${sftpRoot}`);
   server.listen(port, '127.0.0.1', () => {
-    console.log(`SimpleSSH test server listening on 127.0.0.1:${server.address().port} (user: ${USER} / pass: ${PASS})`);
+    console.log(`Console Cowboy test server listening on 127.0.0.1:${server.address().port} (user: ${USER} / pass: ${PASS})`);
   });
 });

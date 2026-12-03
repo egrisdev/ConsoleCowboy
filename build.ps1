@@ -1,16 +1,16 @@
 <#
 .SYNOPSIS
-  Builds, tests and packages SimpleSSH into an MSI.
+  Builds, tests and packages Console Cowboy into an MSI.
 
 .EXAMPLE
-  ./build.ps1                     # test + publish + MSI (version 1.6.0)
-  ./build.ps1 -Version 1.6.0      # bump the MSI/product version (required for upgrades)
+  ./build.ps1                     # test + publish + MSI (version 1.7.0)
+  ./build.ps1 -Version 1.7.0      # bump the MSI/product version (required for upgrades)
   ./build.ps1 -SkipTests
 
-  Output: artifacts\installer\SimpleSSH-<version>-x64.msi
+  Output: artifacts\installer\ConsoleCowboy-<version>-x64.msi
 #>
 param(
-    [string]$Version = "1.6.0",
+    [string]$Version = "1.7.0",
     [string]$Configuration = "Release",
     [switch]$SkipTests
 )
@@ -29,25 +29,25 @@ function Step($name, [scriptblock]$body) {
 if (-not $SkipTests) {
     if (-not (Test-Path (Join-Path $root "tools\testserver\node_modules\ssh2"))) {
         # Run npm from the folder itself: through npm's PowerShell wrapper, --prefix is ignored and npm looks in the current folder.
-        Step "npm install (test SSH server)" {
+        Step "npm ci (test SSH server)" {
             Push-Location (Join-Path $root "tools\testserver")
-            try { npm install --no-audit --no-fund } finally { Pop-Location }
+            try { npm ci --no-audit --no-fund } finally { Pop-Location }
         }
     }
-    Step "Run tests" { dotnet test (Join-Path $root "SimpleSSH.sln") -c $Configuration --nologo }
+    Step "Run tests" { dotnet test (Join-Path $root "ConsoleCowboy.sln") -c $Configuration --nologo }
 }
 
 if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
 
 Step "Publish app (self-contained win-x64)" {
-    dotnet publish (Join-Path $root "src\SimpleSSH\SimpleSSH.csproj") -c $Configuration -r win-x64 --self-contained true `
-        -p:Version=$Version -p:DebugType=none -o $publishDir --nologo
+    dotnet publish (Join-Path $root "src\ConsoleCowboy\ConsoleCowboy.csproj") -c $Configuration -r win-x64 --self-contained true `
+        -p:Version=$Version -p:DebugType=none -p:PublishReadyToRun=true -o $publishDir --nologo
 }
 
 Step "Build MSI" {
-    dotnet build (Join-Path $root "installer\SimpleSSH.Installer.wixproj") -c $Configuration --nologo `
+    dotnet build (Join-Path $root "installer\ConsoleCowboy.Installer.wixproj") -c $Configuration --nologo `
         -p:ProductVersion=$Version -p:PublishDir=$publishDir
 }
 
-$msi = Join-Path $root "artifacts\installer\SimpleSSH-$Version-x64.msi"
+$msi = Join-Path $root "artifacts\installer\ConsoleCowboy-$Version-x64.msi"
 Write-Host "`nDone: $msi ($([math]::Round((Get-Item $msi).Length / 1MB, 1)) MB)" -ForegroundColor Green

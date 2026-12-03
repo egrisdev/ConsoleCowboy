@@ -3,41 +3,41 @@
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
 
   <!-- UpgradeCode must never change: it is how newer MSIs find and replace older installs. -->
-  <Package Name="SimpleSSH"
-           Manufacturer="SimpleSSH contributors"
+  <Package Name="Console Cowboy"
+           Manufacturer="Console Cowboy contributors"
            Version="$(var.ProductVersion)"
            UpgradeCode="AE909D49-3FE2-43A4-90C8-5E89B08D15A9"
            Scope="perMachine"
            Compressed="yes">
 
-    <SummaryInformation Description="SimpleSSH – tabbed SSH terminal" />
+    <SummaryInformation Description="Console Cowboy – tabbed SSH terminal" />
 
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of [ProductName] is already installed."
                   Schedule="afterInstallInitialize" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <!-- Add/Remove Programs -->
-    <Icon Id="AppIcon" SourceFile="$(var.RepoRoot)\src\SimpleSSH\Assets\SimpleSSH.ico" />
+    <Icon Id="AppIcon" SourceFile="$(var.RepoRoot)\src\ConsoleCowboy\Assets\ConsoleCowboy.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
     <Property Id="ARPCOMMENTS" Value="Tabbed SSH terminal with a tagged connection list." />
 
     <!-- Layout -->
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="SimpleSSH" />
+      <Directory Id="INSTALLFOLDER" Name="Console Cowboy" />
     </StandardDirectory>
 
-    <Feature Id="Main" Title="SimpleSSH" Level="1" AllowAbsent="no">
+    <Feature Id="Main" Title="Console Cowboy" Level="1" AllowAbsent="no">
       <ComponentGroupRef Id="AppFiles" />
       <ComponentRef Id="InstallFolderPermissions" />
       <ComponentRef Id="StartMenuShortcut" />
     </Feature>
 
-    <!-- UI: welcome, license/notices, install folder, progress, finish (with "Launch SimpleSSH") -->
+    <!-- UI: welcome, license/notices, install folder, progress, finish (with "Launch Console Cowboy") -->
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
     <WixVariable Id="WixUILicenseRtf" Value="$(var.RepoRoot)\installer\License.rtf" />
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch SimpleSSH" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Console Cowboy" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
-    <Property Id="WixShellExecTarget" Value="[#SimpleSSHExe]" />
+    <Property Id="WixShellExecTarget" Value="[#ConsoleCowboyExe]" />
     <CustomAction Id="LaunchApplication" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec" Impersonate="yes" />
     <UI>
       <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication"
@@ -48,11 +48,11 @@
   <Fragment>
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
       <Component Id="MainExecutable">
-        <File Id="SimpleSSHExe" Source="$(var.PublishDir)SimpleSSH.exe" KeyPath="yes" />
+        <File Id="ConsoleCowboyExe" Source="$(var.PublishDir)ConsoleCowboy.exe" KeyPath="yes" />
       </Component>
       <!-- Everything else from the self-contained publish folder (runtime, WPF, WebView2 loader, wwwroot\...) -->
       <Files Include="$(var.PublishDir)**">
-        <Exclude Files="$(var.PublishDir)SimpleSSH.exe" />
+        <Exclude Files="$(var.PublishDir)ConsoleCowboy.exe" />
         <Exclude Files="$(var.PublishDir)**\*.pdb" />
       </Files>
     </ComponentGroup>
@@ -61,11 +61,11 @@
   <Fragment>
     <!--
       The install folder gets the same locked-down permissions as Program Files whatever folder is chosen: a folder
-      such as C:\SimpleSSH would otherwise let every user replace SimpleSSH's files (and run code as whoever starts
+      such as C:\ConsoleCowboy would otherwise let every user replace Console Cowboy's files (and run code as whoever starts
       it next).
       Owner Administrators; SYSTEM and Administrators full control; Users and app containers read and run only.
     -->
-    <Component Id="InstallFolderPermissions" Directory="INSTALLFOLDER" Guid="2F7C9D3A-8E41-4B6C-9A5D-7E3B1C0F4A62">
+    <Component Id="InstallFolderPermissions" Directory="INSTALLFOLDER" Guid="2220E0B4-450F-489C-9A3E-9467AAF25B07">
       <CreateFolder>
         <PermissionEx Sddl="O:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)(A;OICI;0x1200a9;;;AC)(A;OICI;0x1200a9;;;S-1-15-2-2)" />
       </CreateFolder>
@@ -75,14 +75,14 @@
   <Fragment>
     <!-- Standard WiX start-menu pattern: shortcut component keyed by an HKCU value (satisfies ICE38/43/57). -->
     <StandardDirectory Id="ProgramMenuFolder">
-      <Component Id="StartMenuShortcut" Guid="6B0C6E1E-4C6B-4F49-9E36-2E4E1C3B7A11">
-        <Shortcut Id="SimpleSSHStartMenu"
-                  Name="SimpleSSH"
+      <Component Id="StartMenuShortcut" Guid="085B6901-6535-4F1A-B682-F54D22D1F04A">
+        <Shortcut Id="ConsoleCowboyStartMenu"
+                  Name="Console Cowboy"
                   Description="Tabbed SSH terminal"
-                  Target="[INSTALLFOLDER]SimpleSSH.exe"
+                  Target="[INSTALLFOLDER]ConsoleCowboy.exe"
                   WorkingDirectory="INSTALLFOLDER"
                   Icon="AppIcon" />
-        <RegistryValue Root="HKCU" Key="Software\SimpleSSH\Installer" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\ConsoleCowboy\Installer" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
   </Fragment>

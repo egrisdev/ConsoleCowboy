@@ -1,4 +1,4 @@
-// Tiny multi-protocol proxy for exercising SimpleSSH's proxy support locally.
+// Tiny multi-protocol proxy for exercising Console Cowboy's proxy support locally.
 //   node proxy.js [port]          (default port 1080; 0 = OS-assigned)
 //
 // One listener; the protocol is sniffed from the first byte of each connection:
