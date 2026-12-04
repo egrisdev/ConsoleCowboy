@@ -56,6 +56,9 @@ public sealed class SshTerminalSession : IDisposable
     /// <summary>One line per tunnel after connecting, e.g. "Tunnel open: local 127.0.0.1:8080 → db:5432".</summary>
     public IReadOnlyList<string> TunnelStatus { get; private set; } = Array.Empty<string>();
 
+    /// <summary>What was agreed on with the server. Null until connected.</summary>
+    public SshEncryption? Encryption { get; private set; }
+
     public bool IsConnected => _shell is not null && _connection?.Client.IsConnected == true && _disconnectRaised == 0 && _disposed == 0;
 
     public async Task ConnectAsync(SshConnectOptions options, uint columns, uint rows, CancellationToken cancellationToken = default)
@@ -74,6 +77,7 @@ public sealed class SshTerminalSession : IDisposable
             },
             cancellationToken).ConfigureAwait(false);
         _connection = connection;
+        Encryption = SshEncryption.Of(connection.Client.ConnectionInfo);
 
         ShellStream shell; // the field is cleared if the session is disposed meanwhile
         try

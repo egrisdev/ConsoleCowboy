@@ -157,10 +157,21 @@
         <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Background="{StaticResource SidebarBrush}">
             <DockPanel Margin="10,3">
                 <TextBlock x:Name="DataPathText" DockPanel.Dock="Right" Foreground="{StaticResource MutedTextBrush}" FontSize="11.5"/>
+                <TextBlock x:Name="EncryptionText" DockPanel.Dock="Right" FontSize="11.5" Margin="16,0,16,0" Foreground="#374151" Visibility="Collapsed"
+                           ToolTipService.ShowDuration="60000"/>
                 <TextBlock x:Name="LockStatus" DockPanel.Dock="Right" FontSize="11.5" Margin="0,0,16,0" Visibility="Collapsed">
                     <Hyperlink x:Name="LockLink" Click="LockLink_Click" TextDecorations="{x:Null}"><Run x:Name="LockLinkText"/></Hyperlink>
                 </TextBlock>
                 <TextBlock x:Name="StatusText" FontSize="11.5" Foreground="#374151" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="WeakEncryptionBar" DockPanel.Dock="Bottom" Visibility="Collapsed" Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="0,1,0,0" Padding="10,5">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="OK" Padding="14,2" Margin="12,0,0,0" VerticalAlignment="Center" Click="WeakEncryptionOk_Click"/>
+                <CheckBox x:Name="WeakEncryptionDontWarn" DockPanel.Dock="Right" Content="Don't warn again" IsChecked="True" Margin="12,0,0,0"
+                          VerticalAlignment="Center" Foreground="#78350F"/>
+                <TextBlock x:Name="WeakEncryptionText" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#78350F"/>
             </DockPanel>
         </Border>
 
@@ -312,10 +323,9 @@
 
                 <Border x:Name="EmptyState" Grid.Row="0" Grid.RowSpan="2" Background="White">
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
-                        <Path Data="{StaticResource TerminalIcon}" Style="{StaticResource IconPath}" Stroke="#9CA3AF" StrokeThickness="0.5"
-                              Stretch="Uniform" Width="72" Height="56" HorizontalAlignment="Center" Margin="0,0,0,18"/>
-                        <TextBlock Text="No open sessions" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#1F2937"/>
-                        <TextBlock Text="Double-click a connection in the list to open it in a new tab." TextWrapping="Wrap"
+                        <Image Source="{StaticResource Logo}" Width="96" Height="96" Margin="0,0,0,18"/>
+                        <TextBlock Text="Nothing open." FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#1F2937"/>
+                        <TextBlock Text="Double-click a connection." TextWrapping="Wrap"
                                    TextAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="0,8,0,16"/>
                         <Button Content="Add a connection" HorizontalAlignment="Center" Padding="16,6" Click="NewConnection_Click"/>
                     </StackPanel>

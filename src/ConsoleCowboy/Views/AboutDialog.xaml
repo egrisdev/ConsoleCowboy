@@ -1,0 +1,17 @@
+<Window x:Class="ConsoleCowboy.Views.AboutDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="About Console Cowboy"
+        Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontFamily="Segoe UI" FontSize="13" Background="White">
+    <StackPanel Margin="24,24,24,16">
+        <Image Source="{StaticResource Logo}" Width="96" Height="96"/>
+        <TextBlock x:Name="Heading" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+        <TextBlock Text="It connects to servers." HorizontalAlignment="Center" Margin="0,6,0,0"/>
+        <TextBlock Text="Free. MIT License. No warranty." HorizontalAlignment="Center" Margin="0,6,0,0" Foreground="{StaticResource MutedTextBrush}"/>
+        <TextBox x:Name="Details" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" FontSize="11.5"
+                 Foreground="{StaticResource MutedTextBrush}" Margin="0,18,0,0" AutomationProperties.Name="Details"/>
+        <Button Content="OK" IsDefault="True" IsCancel="True" Style="{StaticResource DialogButton}" HorizontalAlignment="Right" Margin="0,16,0,0"/>
+    </StackPanel>
+</Window>

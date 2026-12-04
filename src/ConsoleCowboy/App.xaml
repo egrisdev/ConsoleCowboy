@@ -3,6 +3,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="Assets/Logo.xaml"/>
+        </ResourceDictionary.MergedDictionaries>
+
         <SolidColorBrush x:Key="AccentBrush" Color="#0F6CBD"/>
         <SolidColorBrush x:Key="SidebarBrush" Color="#F5F6F8"/>
         <SolidColorBrush x:Key="BorderBrush" Color="#DADDE2"/>
@@ -123,5 +128,6 @@
             <Setter Property="Height" Value="28"/>
             <Setter Property="Margin" Value="8,0,0,0"/>
         </Style>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

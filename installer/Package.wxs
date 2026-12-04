@@ -35,6 +35,9 @@
     <!-- UI: welcome, license/notices, install folder, progress, finish (with "Launch Console Cowboy") -->
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
     <WixVariable Id="WixUILicenseRtf" Value="$(var.RepoRoot)\installer\License.rtf" />
+    <!-- Made from the logo by tools/make-installer-art.ps1. -->
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.RepoRoot)\installer\Banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.RepoRoot)\installer\Dialog.bmp" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Console Cowboy" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
     <Property Id="WixShellExecTarget" Value="[#ConsoleCowboyExe]" />

@@ -130,6 +130,8 @@ public partial class TerminalView : UserControl, ISessionView
 
     public string Kind => "";
 
+    public SshEncryption? Encryption => State == SessionState.Connected ? _session?.Encryption : null;
+
     public void FocusContent() => FocusTerminal();
 
     public SessionState State { get; private set; } = SessionState.Idle;

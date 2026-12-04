@@ -3,14 +3,14 @@
   Builds, tests and packages Console Cowboy into an MSI.
 
 .EXAMPLE
-  ./build.ps1                     # test + publish + MSI (version 1.7.0)
-  ./build.ps1 -Version 1.7.0      # bump the MSI/product version (required for upgrades)
+  ./build.ps1                     # test + publish + MSI (version 1.8.0)
+  ./build.ps1 -Version 1.8.0      # bump the MSI/product version (required for upgrades)
   ./build.ps1 -SkipTests
 
   Output: artifacts\installer\ConsoleCowboy-<version>-x64.msi
 #>
 param(
-    [string]$Version = "1.7.0",
+    [string]$Version = "1.8.0",
     [string]$Configuration = "Release",
     [switch]$SkipTests
 )

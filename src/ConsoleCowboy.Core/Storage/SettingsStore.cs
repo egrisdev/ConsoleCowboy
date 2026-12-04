@@ -20,6 +20,8 @@ public sealed class AppSettings
     public bool LockWhenWindowsLocks { get; set; }
     /// <summary>Ask before a connection dragged onto another tag is moved there.</summary>
     public bool ConfirmTagMoves { get; set; } = true;
+    /// <summary>The user was told once that a connection isn't post-quantum; the "!" in the status bar says it from then on.</summary>
+    public bool WarnedNotPostQuantum { get; set; }
 
     /// <summary>Puts back defaults for what a hand edit made unusable (1e999 is infinity; Windows can't show such a window).</summary>
     internal void Normalize()

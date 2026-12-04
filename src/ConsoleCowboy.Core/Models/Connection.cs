@@ -73,6 +73,10 @@ public sealed class Connection
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? CopyOnSelect { get; set; }
 
+    /// <summary>Outdated algorithms of this server the user was warned about and doesn't want to hear about again.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? AcceptedWeakEncryption { get; set; }
+
     [JsonIgnore]
     public bool CopiesOnSelect => CopyOnSelect != false;
 
@@ -125,11 +129,16 @@ public sealed class Connection
         Tags = new List<string>(Tags),
         Notes = Notes,
         CopyOnSelect = CopyOnSelect,
+        AcceptedWeakEncryption = AcceptedWeakEncryption is null ? null : new List<string>(AcceptedWeakEncryption),
     };
 
     /// <summary>Copies every field except <see cref="Id"/> from <paramref name="other"/>.</summary>
     public void CopyFrom(Connection other)
     {
+        // It was accepted for the old server, not for a new one.
+        AcceptedWeakEncryption = other.AcceptedWeakEncryption is null || (Host, Port) != (other.Host, other.Port)
+            ? null
+            : new List<string>(other.AcceptedWeakEncryption);
         Protocol = other.Protocol;
         Name = other.Name;
         Host = other.Host;

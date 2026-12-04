@@ -1,60 +1,39 @@
-# Generates src/ConsoleCowboy/Assets/ConsoleCowboy.ico (PNG-compressed, multi-resolution).
-# Usage: pwsh tools/make-icon.ps1
+# Generates src/ConsoleCowboy/Assets/ConsoleCowboy.ico (PNG-compressed, multi-resolution) from Logo.xaml.
+# Usage: pwsh -STA tools/make-icon.ps1
 param([string]$Out = (Join-Path $PSScriptRoot '..\src\ConsoleCowboy\Assets\ConsoleCowboy.ico'))
 
-Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName PresentationCore, PresentationFramework, WindowsBase
 $sizes = 16, 20, 24, 32, 40, 48, 64, 128, 256
 
-function New-RoundedRect([float]$x, [float]$y, [float]$w, [float]$h, [float]$r) {
-    $p = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $d = 2 * $r
-    $p.AddArc($x, $y, $d, $d, 180, 90)
-    $p.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
-    $p.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90)
-    $p.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
-    $p.CloseFigure()
-    return $p
-}
+$logo = [Windows.Markup.XamlReader]::Parse((Get-Content -Raw (Join-Path $PSScriptRoot '..\src\ConsoleCowboy\Assets\Logo.xaml')))['Logo']
+
+# In small sizes the logo's lines are too thin, and the smile is a smudge.
+$small = [Windows.Markup.XamlReader]::Parse(@'
+<DrawingImage xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><DrawingImage.Drawing><DrawingGroup>
+  <GeometryDrawing Brush="Transparent" Geometry="M0,0 H16 V16 H0 Z"/>
+  <GeometryDrawing Brush="#16213E">
+    <GeometryDrawing.Pen><Pen Brush="#7F94D6" Thickness="0.8"/></GeometryDrawing.Pen>
+    <GeometryDrawing.Geometry><RectangleGeometry Rect="1.5,4,13,11.5" RadiusX="2.5" RadiusY="2.5"/></GeometryDrawing.Geometry>
+  </GeometryDrawing>
+  <GeometryDrawing Geometry="M4.5,9.5 L6.5,11 4.5,12.5 M8.5,12.5 H11.5">
+    <GeometryDrawing.Pen><Pen Brush="#4BE3A4" Thickness="1.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen>
+  </GeometryDrawing>
+  <GeometryDrawing Brush="#D89A4E" Geometry="M4.5,4.5 C4.5,1.5 5.3,0.3 6.5,0.5 C7.3,0.7 8.7,0.7 9.5,0.5 C10.7,0.3 11.5,1.5 11.5,4.5 Z"/>
+  <GeometryDrawing Brush="#C07F35" Geometry="M0,4 C2,5 5,5.2 8,5.2 C11,5.2 14,5 16,4 C15.5,6 12,6.8 8,6.8 C4,6.8 0.5,6 0,4 Z"/>
+</DrawingGroup></DrawingImage.Drawing></DrawingImage>
+'@)
 
 $pngs = foreach ($s in $sizes) {
-    $bmp = New-Object System.Drawing.Bitmap $s, $s, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.SmoothingMode = 'AntiAlias'
-    $g.PixelOffsetMode = 'HighQuality'
-    $g.Clear([System.Drawing.Color]::Transparent)
-
-    $m = [Math]::Max(0.5, $s * 0.04)
-    $rect = New-RoundedRect $m $m ($s - 2 * $m) ($s - 2 * $m) ([Math]::Max(2, $s * 0.18))
-    $bg = New-Object System.Drawing.Drawing2D.LinearGradientBrush ([System.Drawing.PointF]::new(0, 0)), ([System.Drawing.PointF]::new(0, $s)), ([System.Drawing.Color]::FromArgb(255, 31, 41, 55)), ([System.Drawing.Color]::FromArgb(255, 17, 24, 39))
-    $g.FillPath($bg, $rect)
-
-    # Title bar accent
-    if ($s -ge 24) {
-        $bar = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 15, 108, 189))
-        $g.SetClip($rect)
-        $g.FillRectangle($bar, 0, 0, $s, [Math]::Round($s * 0.2))
-        $g.ResetClip()
-    }
-
-    # ">" chevron and "_" cursor
-    $w = [Math]::Max(1.6, $s * 0.09)
-    $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 74, 222, 128)), $w
-    $pen.StartCap = 'Round'; $pen.EndCap = 'Round'; $pen.LineJoin = 'Round'
-    $top = if ($s -ge 24) { $s * 0.36 } else { $s * 0.28 }
-    $mid = if ($s -ge 24) { $s * 0.55 } else { $s * 0.5 }
-    $bot = if ($s -ge 24) { $s * 0.74 } else { $s * 0.72 }
-    $g.DrawLines($pen, [System.Drawing.PointF[]]@(
-        [System.Drawing.PointF]::new($s * 0.24, $top),
-        [System.Drawing.PointF]::new($s * 0.44, $mid),
-        [System.Drawing.PointF]::new($s * 0.24, $bot)))
-    $pen2 = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 229, 231, 235)), $w
-    $pen2.StartCap = 'Round'; $pen2.EndCap = 'Round'
-    $g.DrawLine($pen2, $s * 0.52, $bot, $s * 0.76, $bot)
-
-    $g.Dispose()
+    $visual = New-Object Windows.Media.DrawingVisual
+    $dc = $visual.RenderOpen()
+    $dc.DrawImage($(if ($s -le 24) { $small } else { $logo }), [Windows.Rect]::new(0, 0, $s, $s))
+    $dc.Close()
+    $bmp = New-Object Windows.Media.Imaging.RenderTargetBitmap $s, $s, 96, 96, ([Windows.Media.PixelFormats]::Pbgra32)
+    $bmp.Render($visual)
+    $enc = New-Object Windows.Media.Imaging.PngBitmapEncoder
+    $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bmp))
     $ms = New-Object System.IO.MemoryStream
-    $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
-    $bmp.Dispose()
+    $enc.Save($ms)
     , $ms.ToArray()
 }
 

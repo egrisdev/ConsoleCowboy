@@ -6,12 +6,14 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media.Animation;
 using AdornerLayer = System.Windows.Documents.AdornerLayer;
+using Run = System.Windows.Documents.Run;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using ConsoleCowboy.Controls;
 using ConsoleCowboy.Core;
 using ConsoleCowboy.Core.Models;
+using ConsoleCowboy.Core.Ssh;
 using ConsoleCowboy.Services;
 using ConsoleCowboy.ViewModels;
 using ConsoleCowboy.Views;
@@ -456,6 +458,7 @@ public partial class MainWindow : Window
         if (!await UnlockFor(c, "Unlock to copy the saved password.")) return;
         var copy = c.Clone();
         copy.Id = Guid.NewGuid();
+        copy.AcceptedWeakEncryption = null; // the copy is usually for another server
         copy.Name = c.DisplayName + " (copy)";
         var dlg = new ConnectionDialog(copy, AppServices.Connections.AllTags()) { Owner = this, Title = "Duplicate connection" };
         if (dlg.ShowDialog() != true || !await UnlockToSave(dlg.Result)) return;
@@ -739,6 +742,7 @@ public partial class MainWindow : Window
         };
         view.StateChanged += (_, _) =>
         {
+            if (view.State != SessionState.Connected) _warnedEncryption.Remove(view);
             UpdateTabHeader(tab);
             UpdateStatus();
         };
@@ -990,6 +994,7 @@ public partial class MainWindow : Window
         {
             Title = "Console Cowboy";
         }
+        UpdateEncryption();
     }
 
     /// <summary>Closes a tab for the user: asks first if that would stop a file transfer.</summary>
@@ -1036,6 +1041,7 @@ public partial class MainWindow : Window
         if (view is TerminalView terminal) CloseFilesPanel(terminal, focusTerminal: false);
         Tabs.Items.Remove(tab);
         TerminalHost.Children.Remove((UIElement)view);
+        _warnedEncryption.Remove(view);
         view.Dispose();
 
         if (wasSelected && Tabs.Items.Count > 0)
@@ -1283,8 +1289,56 @@ public partial class MainWindow : Window
     // Misc
     // =====================================================================================
 
+    private readonly HashSet<ISessionView> _warnedEncryption = new(); // this time connected
+
+    private static readonly Brush WarningYellow = new SolidColorBrush(Color.FromRgb(0xFD, 0xE0, 0x47));
+
+    /// <summary>The selected tab's encryption, with a yellow "!" when it has issues, and a warning the first time.</summary>
+    private void UpdateEncryption()
+    {
+        var view = CurrentView;
+        var encryption = view?.Encryption;
+        EncryptionText.Visibility = encryption is null ? Visibility.Collapsed : Visibility.Visible;
+        EncryptionText.Inlines.Clear();
+        if (encryption?.Issues.Count > 0)
+            EncryptionText.Inlines.Add(new Run(" ! ") { Background = WarningYellow, Foreground = Brushes.Black, FontWeight = FontWeights.Bold });
+        EncryptionText.Inlines.Add(new Run((encryption?.Issues.Count > 0 ? " " : "") + encryption?.Summary));
+        EncryptionText.ToolTip = encryption?.Explanation;
+
+        var warn = view is not null && encryption is not null && !_warnedEncryption.Contains(view) &&
+                   encryption.ShouldWarn(AppServices.Settings.WarnedNotPostQuantum,
+                       (AppServices.Connections.Find(view.Connection.Id) ?? view.Connection).AcceptedWeakEncryption);
+        var text = warn ? $"{view!.Connection.DisplayName}: {encryption!.Explanation.Replace("\n", " ")}" : "";
+        if (WeakEncryptionText.Text != text) WeakEncryptionDontWarn.IsChecked = true;
+        WeakEncryptionText.Text = text;
+        WeakEncryptionBar.Visibility = warn ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void WeakEncryptionOk_Click(object sender, RoutedEventArgs e)
+    {
+        if (CurrentView is not { Encryption: { } encryption } view) return;
+        _warnedEncryption.Add(view);
+        if (WeakEncryptionDontWarn.IsChecked == true)
+        {
+            if (!encryption.IsPostQuantum && !AppServices.Settings.WarnedNotPostQuantum)
+            {
+                AppServices.Settings.WarnedNotPostQuantum = true;
+                AppServices.SaveSettings();
+            }
+            if (AppServices.Connections.Find(view.Connection.Id) is { } c && encryption.Outdated.Except(c.AcceptedWeakEncryption ?? []).Any())
+            {
+                var edited = c.Clone();
+                edited.AcceptedWeakEncryption = (c.AcceptedWeakEncryption ?? []).Union(encryption.Outdated).ToList();
+                TrySave(() => AppServices.Connections.Update(edited), null);
+            }
+        }
+        UpdateEncryption();
+        view.FocusContent();
+    }
+
     private void UpdateStatus()
     {
+        UpdateEncryption();
         var total = AppServices.Connections.Connections.Count;
         var tags = AppServices.Connections.AllTags().Count;
         var views = SessionViews().ToList();
@@ -1391,17 +1445,7 @@ public partial class MainWindow : Window
             "  While the remote desktop has focus, keys go to it: click a tab header to switch tabs.",
             "Keyboard shortcuts", MessageBoxButton.OK, MessageBoxImage.Information);
 
-    private void About_Click(object sender, RoutedEventArgs e)
-    {
-        var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
-        MessageBox.Show(this,
-            $"Console Cowboy {version}\n\nA tabbed SSH and Remote Desktop client with a tagged connection list.\n\n" +
-            $"Connections: {AppPaths.ConnectionsFile}\nKnown hosts: {AppPaths.KnownHostsFile}\n\n" +
-            "Built with SSH.NET, xterm.js, Microsoft Edge WebView2 and the Windows Remote Desktop control.\n\n" +
-            "Free and open source under the MIT License. Provided \"as is\", without warranty of any kind; " +
-            "use at your own risk. See LICENSE.txt and THIRD-PARTY-NOTICES.txt in the program folder.",
-            "About Console Cowboy", MessageBoxButton.OK, MessageBoxImage.Information);
-    }
+    private void About_Click(object sender, RoutedEventArgs e) => new AboutDialog { Owner = this }.ShowDialog();
 
     /// <summary>Set once the app is sure to close, though it may still wait, unseen, for transfers to clean up.</summary>
     public static bool IsExiting { get; private set; }

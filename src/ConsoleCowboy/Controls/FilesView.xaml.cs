@@ -70,6 +70,8 @@ public partial class FilesView : UserControl, ISessionView
 
     public string Kind => "Files";
 
+    public SshEncryption? Encryption => State == SessionState.Connected ? _sftp?.Encryption : null;
+
     public SessionState State { get; private set; } = SessionState.Idle;
 
     /// <summary>SCP mode has no open connection between transfers, so it doesn't count as an active session.</summary>

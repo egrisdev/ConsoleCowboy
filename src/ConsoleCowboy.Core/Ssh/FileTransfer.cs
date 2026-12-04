@@ -51,6 +51,9 @@ public sealed class SftpSession : IDisposable
     /// <summary>Raised when the connection drops (background thread).</summary>
     public event Action<string>? Disconnected;
 
+    /// <summary>What was agreed on with the server.</summary>
+    public SshEncryption Encryption => SshEncryption.Of(_connection.Client.ConnectionInfo);
+
     public bool IsConnected => !_abandoned && _connection.Client.IsConnected;
 
     /// <summary>After Cancel, how long the server may stay silent before the connection is given up.</summary>

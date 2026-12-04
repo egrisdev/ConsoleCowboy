@@ -14,6 +14,7 @@ A Windows SSH, Remote Desktop, server console (iLO, iDRAC) and web app (vSphere,
 - **Drag between tags**: drag a connection onto another tag (or onto any connection in it) to move it there; hold **Ctrl** to add the tag and keep the old one, or drop on *Untagged* to clear its tags. You're asked to confirm, with a *Don't ask again* box; turn the question back on under *View → Confirm before moving between tags*.
 - **Encrypted passwords**: saved passwords and key passphrases are encrypted with your Windows account (DPAPI), so nothing extra needs typing or remembering. Optionally, lock them with a **FIDO2 security key** too. See [Password security](#password-security).
 - **Host keys**: trust-on-first-use. You are asked on the first connection, and you get a loud warning if a host's key changes later, or if it suddenly presents a different kind of key than the one you trusted. Trusted keys are kept in `known_hosts.json`.
+- **Connection encryption**: the status bar shows the current SSH or Files tab's key exchange and cipher, with a yellow ! when it isn't post-quantum or uses an algorithm OpenSSH retired. Hover for the fix. You're told once; it never blocks a connection.
 - **Auth**: password, keyboard-interactive (common on switches and firewalls), and private keys (OpenSSH, PEM or PuTTY .ppk, optionally with a passphrase). Leave the password empty to be asked at connect time. Tick *Remember* in that prompt to save it (encrypted) after a successful login.
 - **Switch to key login** and back: right-click a Linux server and choose *Switch to key login…*. Console Cowboy makes a key for it, adds it using your password, logs in with the key alone to prove it works, and can then turn off SSH password logins on the server. *Switch to password login…* reverses it, proving the password before letting go of the key. See [Key login](#key-login).
 - **Multi-factor login**: if the server asks for more than the password, for example `Verification code:` or a Duo/RSA passcode, a small prompt shows the server's question. Codes are never saved. Logins that need a key *and* a code work too.
@@ -33,7 +34,7 @@ Download `ConsoleCowboy-<version>-x64.msi` from the [latest release](https://git
 
 Uninstall from *Settings → Apps* (or `msiexec /x ConsoleCowboy-<version>-x64.msi`). Uninstalling removes the program but **keeps your connections** in `%APPDATA%\ConsoleCowboy`. Delete that folder by hand if you want them gone.
 
-Silent install for deployment: `msiexec /i ConsoleCowboy-1.7.0-x64.msi /qn`
+Silent install for deployment: `msiexec /i ConsoleCowboy-1.8.0-x64.msi /qn`
 
 ## Data files
 
@@ -204,8 +205,8 @@ Command line: `ConsoleCowboy.exe --connect "core-sw-01"` opens a saved connectio
 Requirements: the .NET 10 SDK. Node.js is needed only to run the integration tests. WiX is pulled in automatically from NuGet as an MSBuild SDK.
 
 ```powershell
-./build.ps1                    # tests + self-contained publish + MSI  -> artifacts\installer\ConsoleCowboy-1.7.0-x64.msi
-./build.ps1 -Version 1.7.0     # bump the version (needed for an MSI upgrade to replace the old one)
+./build.ps1                    # tests + self-contained publish + MSI  -> artifacts\installer\ConsoleCowboy-1.8.0-x64.msi
+./build.ps1 -Version 1.8.0     # bump the version (needed for an MSI upgrade to replace the old one)
 ./build.ps1 -SkipTests
 dotnet run --project src/ConsoleCowboy   # run from source
 ```

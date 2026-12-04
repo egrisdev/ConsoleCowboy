@@ -1,4 +1,5 @@
 using ConsoleCowboy.Core.Models;
+using ConsoleCowboy.Core.Ssh;
 
 namespace ConsoleCowboy.Controls;
 
@@ -21,6 +22,9 @@ public interface ISessionView : IDisposable
     SessionState State { get; }
 
     bool IsActive { get; }
+
+    /// <summary>What an SSH connection agreed on with its server. Null where the app can't know, or isn't connected.</summary>
+    SshEncryption? Encryption => null;
 
     event EventHandler? StateChanged;
 
