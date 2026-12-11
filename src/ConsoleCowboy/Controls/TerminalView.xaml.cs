@@ -88,6 +88,8 @@ public partial class TerminalView : UserControl, ISessionView
     private string? _shellHost;
     private string? _loginUser;
     private string? _endpoint;
+    private string? _resumeFolder; // where the shell was when the connection dropped
+    private string? _resumeEndpoint;
 
     /// <summary>
     /// The shell's current folder, as reported by its prompt (window title or OSC 7), for opening the file browser
@@ -328,6 +330,9 @@ public partial class TerminalView : UserControl, ISessionView
                 case "cwd":
                     OnOsc7(root.GetProperty("data").GetString() ?? "");
                     break;
+                case "openLink":
+                    OpenLink(root.GetProperty("uri").GetString());
+                    break;
                 case "fontSize":
                     var size = (int)GetUInt(root, "size");
                     if (size is >= 6 and <= 40) AppServices.Settings.TerminalFontSize = size;
@@ -338,6 +343,15 @@ public partial class TerminalView : UserControl, ISessionView
         {
             Log.Error("Bad message from terminal page", ex);
         }
+    }
+
+    /// <summary>A Ctrl+clicked link, in the default browser. Only web addresses: the server picks the text.</summary>
+    private static void OpenLink(string? uri)
+    {
+        if (!Uri.TryCreate(uri, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps))
+            return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
+        catch (Exception ex) { Log.Info($"Couldn't open {u.AbsoluteUri}: {ex.Message}"); }
     }
 
     private static uint GetUInt(JsonElement root, string name) =>
@@ -548,6 +562,21 @@ public partial class TerminalView : UserControl, ISessionView
         SetState(SessionState.Connected);
         if (_webReady) session.Resize(_cols, _rows); // the page may have reported its real size while we were connecting
         if (IsVisible) FocusTerminal();
+
+        // After a dropped connection, go back to the folder the shell was in.
+        if (_resumeFolder is { } folder && _resumeEndpoint == _endpoint && CdCommand(folder) is { } cd)
+            session.Write(cd);
+        _resumeFolder = null;
+    }
+
+    /// <summary>" cd ~/'my dir'" + Enter; the leading space keeps it out of most shells' history.</summary>
+    private static string? CdCommand(string path)
+    {
+        if (path is "~" or "~/" || path.Any(char.IsControl)) return null;
+        var prefix = path.StartsWith("~/", StringComparison.Ordinal) ? "~/" : "";
+        var rest = path[prefix.Length..];
+        var quoted = rest.Length == 0 ? "" : "'" + rest.Replace("'", "'\\''") + "'";
+        return $" cd {prefix}{quoted}\r"; // paths start with / or ~, never "-"
     }
 
     private void Fail(string message)
@@ -569,6 +598,12 @@ public partial class TerminalView : UserControl, ISessionView
         }
         AppendPending(TerminalModeReset);
         WriteLine(session.EndedCleanly ? AnsiInfo : AnsiError, reason);
+        if (_location is { } last)
+        {
+            WriteLine(AnsiMuted, $"Last folder: {last.Path}");
+            _resumeFolder = last.Path;
+            _resumeEndpoint = _endpoint;
+        }
         DisposeSession();
         SetState(SessionState.Disconnected);
         WriteLine(AnsiPrompt, "Press Enter to reconnect, or close the tab.");

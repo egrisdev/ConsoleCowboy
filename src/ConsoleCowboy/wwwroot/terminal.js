@@ -1,5 +1,5 @@
 // Terminal front-end hosted in WebView2. Talks to TerminalView.xaml.cs via chrome.webview messages.
-//   page -> host: ready, drawn, input, binary, resize, copy, paste, title, cwd, fontSize
+//   page -> host: ready, drawn, input, binary, resize, copy, paste, title, cwd, fontSize, openLink
 //   host -> page: output, paste, focus, fit, clear, options
 (() => {
   'use strict';
@@ -15,7 +15,16 @@
   const host = window.chrome && window.chrome.webview;
   const post = (msg) => { if (host) host.postMessage(msg); };
 
+  // Links open in the PC's browser on Ctrl+click (a plain click selects text, as usual).
+  const el = document.getElementById('terminal');
+  const openLink = (e, uri) => { if (e.ctrlKey) post({ type: 'openLink', uri }); };
+  const linkHover = {
+    hover: (_, uri) => { el.title = `Ctrl+click to open ${uri}`; },
+    leave: () => { el.title = ''; },
+  };
+
   const term = new Terminal({
+    linkHandler: { activate: openLink, ...linkHover }, // OSC 8 hyperlinks
     cursorBlink: true,
     fontFamily,
     fontSize,
@@ -33,8 +42,30 @@
 
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
-  const el = document.getElementById('terminal');
   term.open(el);
+
+  // Plain http(s) addresses in the output, also long ones the terminal wrapped onto the next rows.
+  const urlPattern = /https?:\/\/[^\s"'<>`]+/g;
+  term.registerLinkProvider({
+    provideLinks(y, callback) {
+      const buf = term.buffer.active;
+      let first = y - 1, last = y - 1;
+      while (first > 0 && buf.getLine(first)?.isWrapped) first--;
+      while (buf.getLine(last + 1)?.isWrapped) last++;
+      if (last - first > 50) { callback(undefined); return; }
+      let text = '';
+      for (let i = first; i <= last; i++) text += buf.getLine(i).translateToString(i === last);
+      const at = (index) => ({ x: (index % term.cols) + 1, y: first + Math.floor(index / term.cols) + 1 });
+      const links = [];
+      for (const m of text.matchAll(urlPattern)) {
+        const uri = m[0].replace(/[.,;:!?'")\]}>]+$/, ''); // sentence punctuation after the address
+        const start = at(m.index), end = at(m.index + uri.length - 1);
+        if (start.y > y || end.y < y) continue;
+        links.push({ range: { start, end }, text: uri, activate: openLink, ...linkHover });
+      }
+      callback(links.length ? links : undefined);
+    },
+  });
 
   function safeFit() {
     try {

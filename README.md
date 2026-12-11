@@ -34,7 +34,7 @@ Download `ConsoleCowboy-<version>-x64.msi` from the [latest release](https://git
 
 Uninstall from *Settings → Apps* (or `msiexec /x ConsoleCowboy-<version>-x64.msi`). Uninstalling removes the program but **keeps your connections** in `%APPDATA%\ConsoleCowboy`. Delete that folder by hand if you want them gone.
 
-Silent install for deployment: `msiexec /i ConsoleCowboy-1.8.0-x64.msi /qn`
+Silent install for deployment: `msiexec /i ConsoleCowboy-1.8.1-x64.msi /qn`
 
 ## Data files
 
@@ -189,7 +189,8 @@ Saved passwords and key passphrases are encrypted with **Windows DPAPI** (curren
 | Terminal | Ctrl+C / Ctrl+Shift+C with text selected | Copy (Ctrl+C with nothing selected still sends ^C) |
 | Terminal | Ctrl+V / Ctrl+Shift+V / Shift+Ins / right-click | Paste |
 | Terminal | Ctrl + = / - / 0, Ctrl+wheel | Font size |
-| Terminal | Enter after a disconnect | Reconnect |
+| Terminal | Ctrl+click a link | Open it in your browser (http and https only) |
+| Terminal | Enter after a disconnect | Reconnect, back in the folder the shell was in (when its prompt reports it) |
 | Files tab | Enter / double-click | Open folder, or download a file |
 | Files tab | Backspace / Alt+Up / mouse back button / double-click *..* | Parent folder |
 | Files tab | F2 / Del / F5 | Rename / delete / refresh |
@@ -205,8 +206,8 @@ Command line: `ConsoleCowboy.exe --connect "core-sw-01"` opens a saved connectio
 Requirements: the .NET 10 SDK. Node.js is needed only to run the integration tests. WiX is pulled in automatically from NuGet as an MSBuild SDK.
 
 ```powershell
-./build.ps1                    # tests + self-contained publish + MSI  -> artifacts\installer\ConsoleCowboy-1.8.0-x64.msi
-./build.ps1 -Version 1.8.0     # bump the version (needed for an MSI upgrade to replace the old one)
+./build.ps1                    # tests + self-contained publish + MSI  -> artifacts\installer\ConsoleCowboy-1.8.1-x64.msi
+./build.ps1 -Version 1.8.1     # bump the version (needed for an MSI upgrade to replace the old one)
 ./build.ps1 -SkipTests
 dotnet run --project src/ConsoleCowboy   # run from source
 ```
