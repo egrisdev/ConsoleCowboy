@@ -77,14 +77,18 @@
 
   <Fragment>
     <!-- Standard WiX start-menu pattern: shortcut component keyed by an HKCU value (satisfies ICE38/43/57). -->
+    <!--
+      No Icon on the shortcut, so it shows the exe's own icon. An Icon here is stored under
+      C:\Windows\Installer\{ProductCode}, which every upgrade deletes; a taskbar pin is a copy of this shortcut and
+      can be left pointing at the deleted file, showing a blank icon.
+    -->
     <StandardDirectory Id="ProgramMenuFolder">
       <Component Id="StartMenuShortcut" Guid="085B6901-6535-4F1A-B682-F54D22D1F04A">
         <Shortcut Id="ConsoleCowboyStartMenu"
                   Name="Console Cowboy"
                   Description="Tabbed SSH terminal"
                   Target="[INSTALLFOLDER]ConsoleCowboy.exe"
-                  WorkingDirectory="INSTALLFOLDER"
-                  Icon="AppIcon" />
+                  WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKCU" Key="Software\ConsoleCowboy\Installer" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
