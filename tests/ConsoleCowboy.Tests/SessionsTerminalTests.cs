@@ -198,12 +198,25 @@ public sealed class SessionsTerminalTests
     }
 
     [Fact]
+    public async Task ServerLoad_IsReadOnTheTerminalsOwnConnection()
+    {
+        using var t = await OpenAsync();
+        var first = await t.Session.RunAsync(HostLoad.Command, TimeSpan.FromSeconds(10));
+        await Task.Delay(1500);
+        var second = await t.Session.RunAsync(HostLoad.Command, TimeSpan.FromSeconds(10));
+        Assert.True(HostLoad.TryParse(first, out var before), first);
+        Assert.True(HostLoad.TryParse(second, out var now), second);
+        Assert.Matches(@"^CPU \d+% · RAM [\d.]+ / [\d.]+ GB · Disk \d+% full$", HostLoad.Describe(before, now));
+        Assert.Null(await t.Session.RunAsync("fail", TimeSpan.FromSeconds(10))); // a command that fails gives nothing
+    }
+
+    [Fact]
     public async Task FolderLookup_DoesntHoldUpItsCaller_AndKeepsItsTimeout()
     {
         using var session = new SshTerminalSession(new AcceptAnyHostKeyVerifier());
         await session.ConnectAsync(Options("stuck"), 80, 24);
         var sw = Stopwatch.StartNew();
-        var lookup = session.QueryCurrentDirectoryAsync(TimeSpan.FromSeconds(1));
+        var lookup = session.RunAsync(ShellDirectory.ProbeCommand, TimeSpan.FromSeconds(1));
         Assert.True(sw.Elapsed.TotalSeconds < 0.5, $"the caller was held up for {sw.Elapsed.TotalSeconds:0.0} s");
         Assert.Null(await lookup);
         Assert.InRange(sw.Elapsed.TotalSeconds, 0.5, 4);

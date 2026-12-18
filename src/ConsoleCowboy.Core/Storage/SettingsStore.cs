@@ -16,6 +16,8 @@ public sealed class AppSettings
     public List<string> CollapsedTags { get; set; } = new();
     /// <summary>Close a tab automatically when its session ends normally (exit/logout). Errors keep the tab open.</summary>
     public bool CloseTabOnExit { get; set; } = true;
+    /// <summary>Show the selected SSH tab's server CPU, memory and disk use in the status bar.</summary>
+    public bool ShowServerLoad { get; set; } = true;
     /// <summary>With a security key: also lock the saved passwords when Windows locks (they always lock when the app closes).</summary>
     public bool LockWhenWindowsLocks { get; set; }
     /// <summary>Ask before a connection dragged onto another tag is moved there.</summary>

@@ -24,6 +24,8 @@
 //           sink <ms>           reads nothing for that long, then everything up to Ctrl+D, and prints "sunk <bytes> <sha256>"
 //   exec    echo <text>, whoami, hostname, fail (stderr "boom", exit 3),
 //           scp -t / scp -f (classic SCP sink/source, files and -r directories),
+//           the status bar's server-load command (anything reading /proc/stat): this machine's real CPU, memory and disk,
+//           in Linux's /proc and df format,
 //           anything else -> "<cmd>: command not found" on stderr, exit 127.
 //   sftp    SFTP v3 subsystem serving a sandbox directory ("/" = sandbox root):
 //           argv[3], else $CONSOLECOWBOY_SFTP_ROOT, else tools/testserver/sftp-root
@@ -391,6 +393,19 @@ function finish(stream, code) {
   try { stream.exit(code); stream.end(); } catch { /* channel already gone */ }
 }
 
+/** What Linux prints for Console Cowboy's server-load command, from this machine's real figures. */
+function runServerLoad(stream) {
+  const os = require('os');
+  const t = { user: 0, nice: 0, sys: 0, idle: 0, irq: 0 };
+  for (const c of os.cpus()) for (const k of Object.keys(t)) t[k] += Math.round(c.times[k] / 10); // ms -> USER_HZ
+  const kb = (bytes) => Math.floor(bytes / 1024);
+  const disk = fs.statfsSync(__dirname);
+  stream.write(`cpu  ${t.user} ${t.nice} ${t.sys} ${t.idle} 0 ${t.irq} 0 0 0 0\n` +
+    `MemTotal:       ${kb(os.totalmem())} kB\nMemFree:        ${kb(os.freemem())} kB\nMemAvailable:   ${kb(os.freemem())} kB\n` +
+    `/dev/testdisk ${kb(disk.blocks * disk.bsize)} ${kb((disk.blocks - disk.bfree) * disk.bsize)} ${kb(disk.bavail * disk.bsize)} 50% /\n`);
+  return finish(stream, 0);
+}
+
 function runExec(stream, command, username) {
   if (username === 'linux' && command.startsWith("sh -c 'f=$(mktemp)")) return runLinuxScript(stream, command);
   if (command.startsWith('reset-linux-box')) {
@@ -412,6 +427,7 @@ function runExec(stream, command, username) {
     stream.write('Key added. Now test it in Console Cowboy.\n');
     return finish(stream, 0);
   }
+  if (command.includes('/proc/stat')) return runServerLoad(stream);
   const argv = shellSplit(command);
   const name = argv[0] || '';
   switch (name) {

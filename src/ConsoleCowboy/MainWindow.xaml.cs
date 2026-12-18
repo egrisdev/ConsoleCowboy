@@ -34,6 +34,10 @@ public partial class MainWindow : Window
         DataPathText.Text = AppPaths.ConnectionsFile;
         MenuCloseTabOnExit.IsChecked = AppServices.Settings.CloseTabOnExit;
         MenuConfirmTagMoves.IsChecked = AppServices.Settings.ConfirmTagMoves;
+        MenuShowServerLoad.IsChecked = AppServices.Settings.ShowServerLoad;
+        _serverLoadTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _serverLoadTimer.Tick += (_, _) => _ = UpdateServerLoadAsync();
+        _serverLoadTimer.Start();
 
         RestoreWindowPlacement();
         AppServices.Connections.Changed += (_, _) => RebuildTree();
@@ -411,6 +415,36 @@ public partial class MainWindow : Window
     {
         AppServices.Settings.CloseTabOnExit = MenuCloseTabOnExit.IsChecked;
         AppServices.SaveSettings();
+    }
+
+    private void ShowServerLoad_Click(object sender, RoutedEventArgs e)
+    {
+        AppServices.Settings.ShowServerLoad = MenuShowServerLoad.IsChecked;
+        AppServices.SaveSettings();
+        _ = UpdateServerLoadAsync();
+    }
+
+    private readonly System.Windows.Threading.DispatcherTimer _serverLoadTimer;
+    private bool _readingServerLoad;
+
+    /// <summary>The selected terminal's server load in the status bar; hidden for other tabs and servers that don't tell.</summary>
+    private async Task UpdateServerLoadAsync()
+    {
+        var terminal = AppServices.Settings.ShowServerLoad && WindowState != WindowState.Minimized ? CurrentView as TerminalView : null;
+        if (terminal is null) ServerLoadText.Visibility = Visibility.Collapsed;
+        if (terminal is null || _readingServerLoad) return;
+        _readingServerLoad = true;
+        try
+        {
+            var text = await terminal.ReadServerLoadAsync();
+            if (!ReferenceEquals(terminal, CurrentView) || !AppServices.Settings.ShowServerLoad) return;
+            ServerLoadText.Text = text ?? "";
+            ServerLoadText.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+        }
+        finally
+        {
+            _readingServerLoad = false;
+        }
     }
 
     private void ExpandAll_Click(object sender, RoutedEventArgs e)
@@ -995,6 +1029,8 @@ public partial class MainWindow : Window
             Title = "Console Cowboy";
         }
         UpdateEncryption();
+        ServerLoadText.Visibility = Visibility.Collapsed; // another server's figures
+        _ = UpdateServerLoadAsync();
     }
 
     /// <summary>Closes a tab for the user: asks first if that would stop a file transfer.</summary>

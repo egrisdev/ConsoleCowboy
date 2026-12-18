@@ -145,6 +145,8 @@
                 <MenuItem Header="_Find connection" InputGestureText="Ctrl+Shift+F" Click="FocusSearch_Click"/>
                 <Separator/>
                 <MenuItem x:Name="MenuCloseTabOnExit" Header="Close tab when session _exits" IsCheckable="True" Click="CloseTabOnExit_Click"/>
+                <MenuItem x:Name="MenuShowServerLoad" Header="Show server _load in status bar" IsCheckable="True" Click="ShowServerLoad_Click"
+                          ToolTip="CPU, memory and disk use of the selected SSH tab's server (Linux), as it runs a small command every 3 seconds."/>
                 <MenuItem x:Name="MenuConfirmTagMoves" Header="Confirm before moving between _tags" IsCheckable="True" Click="ConfirmTagMoves_Click"
                           ToolTip="Drag a connection onto another tag to move it there (hold Ctrl to keep the old tag too)."/>
             </MenuItem>
@@ -162,6 +164,8 @@
                 <TextBlock x:Name="LockStatus" DockPanel.Dock="Right" FontSize="11.5" Margin="0,0,16,0" Visibility="Collapsed">
                     <Hyperlink x:Name="LockLink" Click="LockLink_Click" TextDecorations="{x:Null}"><Run x:Name="LockLinkText"/></Hyperlink>
                 </TextBlock>
+                <TextBlock x:Name="ServerLoadText" DockPanel.Dock="Right" FontSize="11.5" Margin="0,0,16,0" Foreground="#374151" Visibility="Collapsed"
+                           ToolTip="The server of this tab (Linux), every 3 seconds: how busy its CPUs were, memory in use (not counting cache), how full / is (as df shows it)."/>
                 <TextBlock x:Name="StatusText" FontSize="11.5" Foreground="#374151" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
         </Border>

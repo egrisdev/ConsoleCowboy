@@ -106,11 +106,38 @@ public partial class TerminalView : UserControl, ISessionView
     {
         if (CurrentDirectory is { } here) return here;
         if (_session is not { } session) return null;
-        var path = await session.QueryCurrentDirectoryAsync(TimeSpan.FromSeconds(4));
+        var output = await session.RunAsync(ShellDirectory.ProbeCommand, TimeSpan.FromSeconds(4));
+        var path = ShellDirectory.TryParseProbe(output, out var found) ? found : null;
         Log.Info(path is null
             ? $"Current folder of {Connection.DisplayName}: the prompt doesn't report it and the server couldn't tell."
             : $"Current folder of {Connection.DisplayName}: asked the server ({path}).");
         return path;
+    }
+
+    private HostLoadSample? _lastLoad;
+    private long _lastLoadAt;
+    private int _loadFailures; // in a row; the server isn't asked again after a few
+
+    /// <summary>
+    /// The server's CPU, memory and disk use, e.g. "CPU 12% · RAM 3.1 / 15.6 GB · Disk 58% full" (Linux).
+    /// The CPU is how busy it was since the last call. Null when it can't be read.
+    /// </summary>
+    public async Task<string?> ReadServerLoadAsync()
+    {
+        if (_session is not { } session || State != SessionState.Connected || _loadFailures >= 3) return null;
+        var output = await session.RunAsync(HostLoad.Command, TimeSpan.FromSeconds(5));
+        if (!ReferenceEquals(session, _session)) return null;
+        if (!HostLoad.TryParse(output, out var sample))
+        {
+            if (++_loadFailures == 3) Log.Info($"Server load of {Connection.DisplayName}: not available (not Linux?), no longer asked.");
+            return null;
+        }
+        _loadFailures = 0;
+        // A reading from before the tab was last hidden would average the CPU over all that time.
+        var recent = Environment.TickCount64 - _lastLoadAt < 10_000 ? _lastLoad : null;
+        var text = HostLoad.Describe(recent, sample);
+        (_lastLoad, _lastLoadAt) = (sample, Environment.TickCount64);
+        return text;
     }
 
     private void OnTitle(string title)
@@ -486,6 +513,8 @@ public partial class TerminalView : UserControl, ISessionView
         _shellHost = null;
         _hasOsc7 = false;
         _inputRefused = false;
+        _lastLoad = null;
+        _loadFailures = 0;
 
         var c = AppServices.Connections.Find(Connection.Id) ?? Connection; // as the login has it, also after a reload from disk
         if (_endpoint is not null && _endpoint != c.Endpoint) _login.ForgetPrompted(); // it was typed for the old host

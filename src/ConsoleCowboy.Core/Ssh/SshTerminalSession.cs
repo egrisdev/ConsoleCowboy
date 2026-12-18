@@ -130,10 +130,10 @@ public sealed class SshTerminalSession : IDisposable
     }
 
     /// <summary>
-    /// Asks the server which folder this session's shell is in (see <see cref="ShellDirectory.ProbeCommand"/>), on
-    /// this same connection so it finds this tab's shell. Null when the server can't tell (not Linux, timeout).
+    /// Runs a command on this same connection (an exec channel beside the shell), so it can find this tab's shell, and
+    /// returns what it printed. Null when it failed, exited non-zero or took longer than <paramref name="timeout"/>.
     /// </summary>
-    public async Task<string?> QueryCurrentDirectoryAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+    public async Task<string?> RunAsync(string command, TimeSpan timeout, CancellationToken cancellationToken = default)
     {
         var client = _connection?.Client;
         if (client is null || !IsConnected) return null;
@@ -142,7 +142,7 @@ public sealed class SshTerminalSession : IDisposable
         try
         {
             // SSH.NET opens the channel on the calling thread, and waits for the server there whatever the token says.
-            return await Task.Run(() => ProbeDirectoryAsync(client, cts.Token), cts.Token).WaitAsync(cts.Token).ConfigureAwait(false);
+            return await Task.Run(() => ExecuteAsync(client, command, cts.Token), cts.Token).WaitAsync(cts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -150,13 +150,13 @@ public sealed class SshTerminalSession : IDisposable
         }
     }
 
-    private static async Task<string?> ProbeDirectoryAsync(SshClient client, CancellationToken cancellationToken)
+    private static async Task<string?> ExecuteAsync(SshClient client, string command, CancellationToken cancellationToken)
     {
         try
         {
-            using var cmd = client.CreateCommand(ShellDirectory.ProbeCommand);
+            using var cmd = client.CreateCommand(command);
             await cmd.ExecuteAsync(cancellationToken).ConfigureAwait(false);
-            return cmd.ExitStatus == 0 && ShellDirectory.TryParseProbe(cmd.Result, out var path) ? path : null;
+            return cmd.ExitStatus == 0 ? cmd.Result : null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
