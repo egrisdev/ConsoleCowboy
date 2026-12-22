@@ -61,7 +61,24 @@ public partial class App : Application
         foreach (var note in notes) Log.Info(note);
         SecurityKeyUi.StartWatchingWindowsLock();
         ListenForSecondStarts(_instance, window);
+        Task.Run(RepairTaskbarPins);
         foreach (var command in commands) Open(window, command);
+    }
+
+    /// <summary>A pin made from the shortcut of an installer up to 1.8.1 shows a blank page once the app is upgraded.</summary>
+    private static void RepairTaskbarPins()
+    {
+        try
+        {
+            var pinned = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                @"Microsoft\Internet Explorer\Quick Launch\User Pinned");
+            foreach (var lnk in PinnedShortcuts.DropDeadInstallerIcons(pinned, Environment.ProcessPath!))
+                Log.Info($"Taskbar pin shows the app's icon again: {lnk}");
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not check the taskbar pins", ex);
+        }
     }
 
     /// <summary>Everything before the window: the data folder and the files in it. Null if the app can't or shouldn't go on.</summary>

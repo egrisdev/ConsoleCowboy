@@ -35,7 +35,7 @@ Download `ConsoleCowboy-<version>-x64.msi` from the [latest release](https://git
 
 Uninstall from *Settings → Apps* (or `msiexec /x ConsoleCowboy-<version>-x64.msi`). Uninstalling removes the program but **keeps your connections** in `%APPDATA%\ConsoleCowboy`. Delete that folder by hand if you want them gone.
 
-Silent install for deployment: `msiexec /i ConsoleCowboy-1.8.3-x64.msi /qn`
+Silent install for deployment: `msiexec /i ConsoleCowboy-1.8.4-x64.msi /qn`
 
 ## Data files
 
@@ -207,8 +207,8 @@ Command line: `ConsoleCowboy.exe --connect "core-sw-01"` opens a saved connectio
 Requirements: the .NET 10 SDK. Node.js is needed only to run the integration tests. WiX is pulled in automatically from NuGet as an MSBuild SDK.
 
 ```powershell
-./build.ps1                    # tests + self-contained publish + MSI  -> artifacts\installer\ConsoleCowboy-1.8.3-x64.msi
-./build.ps1 -Version 1.8.3     # bump the version (needed for an MSI upgrade to replace the old one)
+./build.ps1                    # tests + self-contained publish + MSI  -> artifacts\installer\ConsoleCowboy-1.8.4-x64.msi
+./build.ps1 -Version 1.8.4     # bump the version (needed for an MSI upgrade to replace the old one)
 ./build.ps1 -SkipTests
 dotnet run --project src/ConsoleCowboy   # run from source
 ```
