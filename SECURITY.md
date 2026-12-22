@@ -22,6 +22,13 @@ Leave out real passwords, keys, host names and addresses.
 
 Console Cowboy is a free project maintained in spare time, so there is no guaranteed response time. Reports are read, and confirmed problems are fixed in a new release and credited in its notes unless you ask not to be named.
 
+## Keeping components patched
+
+The installer contains the .NET runtime, NuGet packages and xterm.js, so a fix in one of them reaches you with a new release.
+
+- **Daily check**: the [Security check](https://github.com/egrisdev/ConsoleCowboy/actions/workflows/security-check.yml) workflow unpacks the latest released installer and one built from the current code. In both it looks up the .NET runtime, the NuGet packages, xterm.js and the WiX toolset that made the installer, using the [OSV](https://osv.dev) database and Microsoft's .NET release list. It fails when one of them has a known vulnerability or the .NET version is out of support.
+- **Updates**: Dependabot looks for new versions of the NuGet packages, WiX, the GitHub Actions and the test server every week, and skips versions less than a week old. Minor and patch versions are merged when the tests pass; a person decides on major versions. Every build takes the newest .NET 10 runtime. xterm.js is updated by hand.
+
 ## Scope
 
 In scope: anything that lets someone read saved passwords or keys, get past host-key or certificate checks, run code on the PC, or reach a server the user did not choose.

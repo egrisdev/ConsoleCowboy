@@ -1,0 +1,60 @@
+name: Security check
+
+# Every day: look up each component inside the latest released installer, and inside an installer built from main,
+# and fail when either one has a known security problem. GitHub emails about a failed run, so that is the notification.
+on:
+  schedule:
+    # Not on the hour: GitHub delays or drops scheduled runs when everyone else's start.
+    - cron: '47 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Actions are pinned to commits (a tag can be moved); Dependabot updates the pins and the version comments.
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Pick the version
+        id: version
+        shell: pwsh
+        run: |
+          $version = [string](([xml](Get-Content src/ConsoleCowboy/ConsoleCowboy.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+          if ($version -notmatch '\A[0-9]+\.[0-9]+\.[0-9]+\z') { throw "Not a version: $version" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      # The newest .NET 10, as in the Build workflow: a release made today would ship the runtime this installs.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+
+      - name: Build main's installer
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./build.ps1 -SkipTests -Version $env:VERSION
+
+      - name: Download the latest release's installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release download --pattern '*.msi' --dir "$env:RUNNER_TEMP/release"
+          if ($LASTEXITCODE -ne 0) { throw "Couldn't download the latest release's installer. Is there a release with an .msi file?" }
+
+      - name: Check the components of both
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ./tools/check-components.ps1 -Release (Get-Item "$env:RUNNER_TEMP/release/*.msi") -Main "artifacts/installer/ConsoleCowboy-$env:VERSION-x64.msi"

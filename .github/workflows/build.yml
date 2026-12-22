@@ -7,6 +7,10 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  # Nightly, because a merge that the Dependabot auto-merge workflow set up doesn't start a push run:
+  # GitHub starts no new runs for what a workflow does with its own token. Without this, main would go unbuilt after one.
+  schedule:
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read

@@ -1,0 +1,30 @@
+name: Dependabot auto-merge
+
+# Dependabot's minor and patch updates merge themselves once the Build workflow passes; major versions wait for a person.
+# This uses pull_request_target because Dependabot's own pull_request runs only get a read-only token.
+#
+# Never check out or run code from the pull request here. This job's token can write to the repository,
+# so a hijacked package or a changed build script in the pull request could use it to change the code or a release.
+# The Build workflow runs that code, with a read-only token.
+on: pull_request_target
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      # Pinned to a commit (a tag can be moved); Dependabot updates the pin and the version comment.
+      - id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      # Only what is known to be a minor or patch update. A major one, or one whose kind can't be worked out, waits for a person.
+      - name: Merge once the required checks pass
+        if: contains(fromJSON('["version-update:semver-minor", "version-update:semver-patch"]'), steps.metadata.outputs.update-type)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"

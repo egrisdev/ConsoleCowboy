@@ -1,5 +1,8 @@
 # Dependabot checks for new versions once a week and opens a pull request per group.
-# The Build workflow runs the tests on each one; merge the ones that pass.
+# The Build workflow runs the tests on each one. Minor and patch updates that pass merge themselves
+# (dependabot-auto-merge.yml); major versions wait for a person.
+# Cooldown: a version has to be out for a week first, so a broken or hijacked one is usually pulled before it gets here.
+# Security updates don't wait for it.
 version: 2
 updates:
   - package-ecosystem: nuget
@@ -7,6 +10,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       app:
@@ -25,6 +30,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     groups:
       test-server:
         patterns: ["*"]
@@ -34,6 +41,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]

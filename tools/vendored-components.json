@@ -1,0 +1,21 @@
+[
+  {
+    "ecosystem": "npm",
+    "name": "@xterm/xterm",
+    "version": "5.5.0",
+    "files": {
+      "wwwroot/lib/xterm.js": "lib/xterm.js",
+      "wwwroot/lib/xterm.css": "css/xterm.css",
+      "wwwroot/lib/xterm.LICENSE.txt": "LICENSE"
+    }
+  },
+  {
+    "ecosystem": "npm",
+    "name": "@xterm/addon-fit",
+    "version": "0.10.0",
+    "files": {
+      "wwwroot/lib/addon-fit.js": "lib/addon-fit.js",
+      "wwwroot/lib/addon-fit.LICENSE.txt": "LICENSE"
+    }
+  }
+]

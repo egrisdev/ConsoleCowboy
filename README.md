@@ -248,6 +248,8 @@ src/ConsoleCowboy/          WPF app
 installer/              WiX v5 MSI (Package.wxs)
 tests/ConsoleCowboy.Tests/  xUnit: storage, grouping, known hosts, and live SSH tests
 tools/testserver/       Node ssh2 test server (shell, exec, SFTP, SCP, forwarding, MFA users) + proxy.js (SOCKS4/5, HTTP)
+tools/check-components.ps1   known security problems in an installer's components (runs daily, see SECURITY.md)
+tools/vendored-components.json  name and version of the vendored libraries in wwwroot/lib, for that check
 ```
 
 ### Pulling passwords from a vault or API later
